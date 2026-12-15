@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mic Blind Test</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1c1b19; --muted: #6b6862;
+    --line: #e3e0da; --accent: #c2410c; --accent-soft: #fde9dd; --ok: #15803d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141312; --card: #1e1d1b; --text: #f1efea; --muted: #a29e96;
+      --line: #33312d; --accent: #fb923c; --accent-soft: #3a2417; --ok: #4ade80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  .steps { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; }
+  .steps ol { margin: 0; padding-left: 20px; }
+  .steps li { margin: 4px 0; }
+  label.name { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=text], textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+  section.singer { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 20px; }
+  section.singer h2 { margin: 0 0 2px; font-size: 1.25rem; }
+  .round { margin-top: 14px; }
+  .round[hidden] { display: none; }
+  .round h3 { margin: 0 0 2px; font-size: 1rem; }
+  .round .hint { color: var(--muted); font-size: .9rem; margin: 0 0 6px; }
+  .round.done .hint { color: var(--ok); }
+  .round + .round { border-top: 1px dashed var(--line); padding-top: 14px; }
+  .clip { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; margin-top: 10px; }
+  .clip.rated { border-color: var(--accent); }
+  .code { font: 700 1.1rem ui-monospace, Menlo, monospace; min-width: 2.4em; }
+  .played { font-size: .75rem; color: var(--ok); }
+  audio { width: 100%; height: 36px; }
+  .rate { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .rate .scale { font-size: .8rem; color: var(--muted); }
+  .rate label { position: relative; }
+  .rate input { position: absolute; opacity: 0; pointer-events: none; }
+  .rate span.n { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); font-weight: 700; cursor: pointer; user-select: none; }
+  .rate input:checked + span.n { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .rate input:focus-visible + span.n { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .rate input:disabled + span.n { opacity: .4; cursor: not-allowed; }
+  .next-up { margin-top: 12px; font-size: .9rem; color: var(--muted); }
+  textarea { margin-top: 14px; min-height: 60px; resize: vertical; }
+  .actions { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; }
+  button { font-family: inherit; font-size: 1rem; font-weight: 600; padding: 12px 18px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.reset { margin-top: 10px; padding: 6px 12px; font-size: .85rem; }
+  #status { margin-top: 12px; color: var(--muted); min-height: 1.5em; white-space: pre-wrap; }
+  #results { margin-top: 28px; background: var(--card); border: 2px solid var(--accent); border-radius: 14px; padding: 18px; }
+  #results h2 { margin: 0 0 4px; }
+  #results h3 { margin: 18px 0 6px; font-size: 1rem; }
+  #fav { font-size: 1.15rem; margin: 6px 0 4px; }
+  #fav strong { color: var(--accent); }
+  table.res { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  table.res th, table.res td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.res th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  table.res td.num { font-variant-numeric: tabular-nums; }
+  table.res tr.top td { font-weight: 700; }
+  .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent); vertical-align: middle; margin-left: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mic Blind Test</h1>
+  <p class="lead">Each singer was recorded on four different microphones. Every clip is at the same loudness, and you won't know which mic is which.</p>
+
+  <div class="steps">
+    <ol>
+      <li>Use good headphones (not phone or laptop speakers), at one comfortable volume the whole time.</li>
+      <li>Every clip is matched in loudness, so the differences are in tone: brightness, air, warmth, harshness. Some versions may sound very close, and that's fine. Rate what you hear.</li>
+      <li>For each singer, play all four versions of Clip 1, then rank them 1 to 4 (4 = best, 1 = worst). Each number can only be used once per clip, so no ties.</li>
+      <li>Once Clip 1 is rated, Clip 2 appears with four new codes. Rate those the same way, then press Finish to send your ratings and see which mic was which.</li>
+    </ol>
+  </div>
+
+  <label class="name" for="listener">Your name</label>
+  <input type="text" id="listener" placeholder="So we know whose ratings these are">
+
+  <div id="singers"></div>
+
+  <div class="actions">
+    <button id="send" disabled>Finish &amp; see my results</button>
+    <button id="copy" class="secondary" disabled>Copy my ratings</button>
+  </div>
+  <div id="status"></div>
+
+  <section id="results" hidden>
+    <h2>Your results</h2>
+    <p class="lead">Here's which microphone was behind each code you rated.</p>
+    <div id="fav"></div>
+    <div id="resultTables"></div>
+  </section>
+</main>
+
+<script>
+/* The audio folder next to this page holds all 24 clips.
+   The code -> mic key lives outside this folder: never upload it.
+   Ratings are emailed to javrey9580@gmail.com through Web3Forms (key below). */
+const WEB3FORMS_KEY = "d25623ef-e6ae-4338-b0dc-ff280ac933f6";  // Web3Forms form "Mic Blind Test" -> javrey9580@gmail.com
+const AUDIO_FOLDER = "audio/";
+const AUDIO_EXT = ".flac";
+
+const SINGERS = [
+  { name: "Seth",  rounds: [["B4", "Y8", "B3", "A9"], ["P3", "R3", "N4", "R6"]] },
+  { name: "Sarah", rounds: [["G5", "E4", "K3", "A4"], ["V3", "E8", "J6", "F2"]] },
+  { name: "Kaz",   rounds: [["F6", "C3", "Q6", "S9"], ["U4", "G8", "W9", "R4"]] },
+];
+/* ========================================= */
+
+function shuffle(a) {
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+
+// state[singer][round] = { played:Set, ratings:{}, order:[] }
+const state = SINGERS.map(s => s.rounds.map(() => ({ played: new Set(), ratings: {}, order: [] })));
+const notes = SINGERS.map(() => "");
+const container = document.getElementById("singers");
+
+SINGERS.forEach((singer, si) => {
+  const sec = document.createElement("section");
+  sec.className = "singer";
+  sec.innerHTML = `<h2>${singer.name}</h2>`;
+  const roundEls = [];
+
+  singer.rounds.forEach((codes, ri) => {
+    const st = state[si][ri];
+    const box = document.createElement("div");
+    box.className = "round";
+    if (ri > 0) box.hidden = true;
+    box.innerHTML = `<h3>Clip ${ri + 1}</h3><p class="hint">Play all four, then rank them 1 to 4 (4 = best). Each number once.</p>`;
+
+    // Each listener hears the versions in a different random order
+    st.order = shuffle(codes);
+    st.order.forEach(code => {
+      const row = document.createElement("div");
+      row.className = "clip";
+      const buttons = [1, 2, 3, 4].map(v =>
+        `<label><input type="radio" name="r-${code}" value="${v}" disabled aria-label="${code} rated ${v}"><span class="n">${v}</span></label>`).join("");
+      row.innerHTML = `
+        <div><div class="code">${code}</div><div class="played" hidden>played</div></div>
+        <audio controls preload="none" src="${AUDIO_FOLDER}${code}${AUDIO_EXT}"></audio>
+        <div class="rate"><span class="scale">Worst</span>${buttons}<span class="scale">Best</span></div>`;
+
+      const audio = row.querySelector("audio");
+      audio.addEventListener("play", () => {
+        if (audio.currentTime > 0) audio.currentTime = 0;  // every press of play starts from the top
+        document.querySelectorAll("audio").forEach(a => { if (a !== audio) a.pause(); });
+        st.played.add(code);
+        row.querySelector(".played").hidden = false;
+        if (st.played.size === codes.length) {
+          box.dataset.unlocked = "1";
+          syncTaken();
+          if (Object.keys(st.ratings).length < codes.length)
+            box.querySelector(".hint").textContent = "All four played. Rank them 1 to 4 (4 = best). Each number once.";
+        }
+      });
+
+      row.querySelectorAll("input[type=radio]").forEach(radio => {
+        radio.addEventListener("change", () => {
+          st.ratings[code] = Number(radio.value);
+          row.classList.add("rated");
+          syncTaken();
+          if (Object.keys(st.ratings).length === codes.length) {
+            box.classList.add("done");
+            box.querySelector(".hint").textContent = "Ranked. To change it, press Reset rankings for this clip.";
+            const next = roundEls[ri + 1];
+            if (next && next.hidden) {
+              next.hidden = false;
+              next.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }
+          refresh();
+        });
+      });
+      box.appendChild(row);
+    });
+
+    // Each number 1-4 can be used by only one clip in this round
+    function syncTaken() {
+      if (sent) return;
+      const unlocked = box.dataset.unlocked === "1";
+      box.querySelectorAll(".clip").forEach(row => {
+        const code = row.querySelector(".code").textContent;
+        const takenByOthers = new Set(Object.entries(st.ratings).filter(([c]) => c !== code).map(([, v]) => v));
+        row.querySelectorAll("input[type=radio]").forEach(r => {
+          r.disabled = !unlocked || takenByOthers.has(Number(r.value));
+        });
+      });
+    }
+    const reset = document.createElement("button");
+    reset.type = "button"; reset.className = "secondary reset"; reset.textContent = "Reset rankings for this clip";
+    reset.addEventListener("click", () => {
+      if (sent) return;
+      st.ratings = {};
+      box.querySelectorAll("input[type=radio]").forEach(r => r.checked = false);
+      box.querySelectorAll(".clip").forEach(r => r.classList.remove("rated"));
+      box.classList.remove("done");
+      box.querySelector(".hint").textContent = "Rank them 1 to 4 (4 = best). Each number once.";
+      syncTaken(); refresh();
+    });
+    box.appendChild(reset);
+
+    if (ri < singer.rounds.length - 1) {
+      const nu = document.createElement("p");
+      nu.className = "next-up";
+      nu.textContent = `Clip ${ri + 2} unlocks once all four Clip ${ri + 1} versions are rated.`;
+      box.appendChild(nu);
+    }
+    roundEls.push(box);
+    sec.appendChild(box);
+  });
+
+  const note = document.createElement("textarea");
+  note.placeholder = `Optional notes on ${singer.name}: what stood out? (clarity, warmth, harshness, proximity...)`;
+  note.addEventListener("input", () => { notes[si] = note.value; });
+  sec.appendChild(note);
+  container.appendChild(sec);
+});
+
+// Hide the "unlocks" line once the next round is open
+new MutationObserver(() => {
+  document.querySelectorAll(".round").forEach(r => {
+    const n = r.querySelector(".next-up");
+    const nxt = r.nextElementSibling;
+    if (n && nxt && nxt.classList.contains("round") && !nxt.hidden) n.remove();
+  });
+}).observe(container, { attributes: true, subtree: true, attributeFilter: ["hidden"] });
+
+function summary() {
+  const who = document.getElementById("listener").value.trim() || "(no name)";
+  const lines = [`Mic blind test ratings from ${who} (ranked 1-4 per clip, 4 = best)`, ""];
+  SINGERS.forEach((s, si) => {
+    lines.push(`${s.name}:`);
+    s.rounds.forEach((codes, ri) => {
+      const st = state[si][ri];
+      const sorted = codes.slice().sort();
+      lines.push(`  Clip ${ri + 1}: ` + sorted.map(c => `${c}=${st.ratings[c]}`).join("  "));
+      lines.push(`    heard in order: ${st.order.join(", ")}`);
+    });
+    if (notes[si].trim()) lines.push(`  Note: ${notes[si].trim()}`);
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+function rawResults(who) {
+  return { v: 1, listener: who, at: new Date().toISOString(),
+    singers: SINGERS.map((s, si) => ({ name: s.name,
+      clips: s.rounds.map((codes, ri) => ({ clip: ri + 1, ratings: state[si][ri].ratings, order: state[si][ri].order })),
+      note: notes[si].trim() })) };
+}
+
+let sent = false;
+function refresh() {
+  let rated = 0, needed = 0;
+  SINGERS.forEach((s, si) => s.rounds.forEach((codes, ri) => {
+    needed += codes.length; rated += Object.keys(state[si][ri].ratings).length;
+  }));
+  const done = rated === needed;
+  if (!sent) document.getElementById("send").disabled = !done;
+  document.getElementById("copy").disabled = !done;
+  document.getElementById("status").textContent = done ? "" : `${rated} of ${needed} clips rated.`;
+}
+refresh();
+
+// Answer key, lightly scrambled so it isn't readable in the page source
+const MIC_NAMES = ["Aztec", "Delphos", "Manley", "Soyuz"];
+const KEY = (() => {
+  const raw = atob("Ti8nVi4mVSQlVSMkRSEnWSMmRyQlRSQkXCQnViMmUCIlUiMkUi8nXSEmUSUlQSQkRiEnUSEmRC4lVCQkUC8nRSMmQiMlQC4k");
+  const t = Array.from(raw, ch => String.fromCharCode(ch.charCodeAt(0) ^ 23)).join("");
+  const k = {};
+  for (let i = 0; i < t.length; i += 3) k[t.slice(i, i + 2)] = MIC_NAMES[+t[i + 2]];
+  return k;
+})();
+
+function showResults() {
+  const totals = {}; MIC_NAMES.forEach(m => totals[m] = { sum: 0, n: 0 });
+  let html = "";
+  SINGERS.forEach((singer, si) => {
+    singer.rounds.forEach((codes, ri) => {
+      const rows = codes.map(c => ({ code: c, mic: KEY[c], score: state[si][ri].ratings[c] }))
+        .sort((a, b) => b.score - a.score || a.mic.localeCompare(b.mic));
+      rows.forEach(r => { totals[r.mic].sum += r.score; totals[r.mic].n += 1; });
+      const best = rows[0].score;
+      html += `<h3>${singer.name} &middot; Clip ${ri + 1}</h3><table class="res"><tr><th>Code</th><th>Mic</th><th>Your rating</th></tr>` +
+        rows.map(r => `<tr class="${r.score === best ? "top" : ""}"><td>${r.code}</td><td>${r.mic}</td><td class="num">${r.score}<span class="bar" style="width:${r.score * 14}px"></span></td></tr>`).join("") +
+        `</table>`;
+    });
+  });
+  const overall = MIC_NAMES.map(m => ({ mic: m, avg: totals[m].sum / totals[m].n })).sort((a, b) => b.avg - a.avg);
+  const topAvg = overall[0].avg;
+  const winners = overall.filter(o => Math.abs(o.avg - topAvg) < 1e-9).map(o => o.mic);
+  document.getElementById("fav").innerHTML =
+    `Your overall favorite: <strong>${winners.join(" & ")}</strong>` +
+    `<table class="res" style="margin-top:10px"><tr><th>Mic</th><th>Your average (6 clips)</th></tr>` +
+    overall.map(o => `<tr class="${o.avg === topAvg ? "top" : ""}"><td>${o.mic}</td><td class="num">${o.avg.toFixed(2)}<span class="bar" style="width:${o.avg * 14}px"></span></td></tr>`).join("") +
+    `</table>`;
+  document.getElementById("resultTables").innerHTML = html;
+  const box = document.getElementById("results");
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function sendRatings(who) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const r = await fetch("https://api.web3forms.com/submit", {
+      method: "POST", signal: ctl.signal,
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ access_key: WEB3FORMS_KEY, subject: `Mic blind test ratings from ${who}`, from_name: "Mic Blind Test", name: who, ratings: summary(), data: JSON.stringify(rawResults(who)) })
+    });
+    if (!r.ok) return { ok: false, reason: "http", status: r.status };
+    const j = await r.json();
+    if (!j || (j.success !== true && j.success !== "true"))
+      return { ok: false, reason: "unconfirmed" };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, reason: ctl.signal.aborted ? "timeout" :
+      e instanceof SyntaxError ? "invalid" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+document.getElementById("send").addEventListener("click", async () => {
+  const btn = document.getElementById("send");
+  const s = document.getElementById("status");
+  const who = document.getElementById("listener").value.trim();
+  if (!who) { s.textContent = "Please add your name at the top first."; document.getElementById("listener").focus(); return; }
+  if (!sent) {
+    // Lock the ratings once the key is revealed
+    sent = true;
+    document.querySelectorAll(".rate input").forEach(r => r.disabled = true);
+    document.querySelectorAll("button.reset").forEach(b => b.hidden = true);
+    document.getElementById("listener").readOnly = true;
+    btn.disabled = true; btn.textContent = "Finished";
+    s.textContent = "Sending your ratings...";
+    showResults();
+    const result = await sendRatings(who);
+    if (result.ok) {
+      s.textContent = "Thanks! Your ratings were accepted for delivery.";
+    } else {
+      const errors = {
+        timeout: "Sending timed out after 25 seconds. Delivery couldn't be confirmed.",
+        http: `The submission service returned an error (HTTP ${result.status}). Delivery couldn't be confirmed.`,
+        invalid: "The submission service returned an unreadable response. Delivery couldn't be confirmed.",
+        unconfirmed: "The submission service did not confirm acceptance of your ratings.",
+        network: "A network error interrupted sending. Delivery couldn't be confirmed."
+      };
+      s.textContent = errors[result.reason] +
+        " Press Copy my ratings and message them to the person who sent you this.";
+    }
+  }
+});
+
+document.getElementById("copy").addEventListener("click", async () => {
+  const s = document.getElementById("status");
+  try {
+    await navigator.clipboard.writeText(summary());
+    s.textContent = "Copied. Paste it in a message back to the person who sent you this.";
+  } catch (e) {
+    s.textContent = summary();
+  }
+});
+</script>
+</body>
+</html>
